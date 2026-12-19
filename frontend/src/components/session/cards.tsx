@@ -108,7 +108,7 @@ export function FeaturedQuestionCard({ question, isEchoed, isMine, canAffordEcho
               <div className="flex items-center gap-2">
                 <button onClick={onSpotlight} className={`flex items-center gap-1.5 text-xs font-semibold px-3 py-2.5 rounded-lg border transition-colors min-h-[44px] ${isSpotlighted ? 'bg-amber-500/20 border-amber-400/50 text-amber-300' : 'border-brand-border/60 text-purple-200/90 hover:border-amber-400/40 hover:text-amber-300'}`}>🎙 Now Answering</button>
                 <button onClick={onStar} className={`text-xs font-bold px-3 py-2.5 rounded-lg border transition-colors min-h-[44px] ${question.status === 'starred' ? 'bg-yellow-500/15 border-yellow-500/40 text-yellow-400' : 'border-brand-border/60 text-purple-200/85 hover:text-yellow-400'}`}>★ Star</button>
-                <button onClick={onAnswered} className={`text-xs font-semibold px-3 py-2.5 rounded-lg border transition-colors min-h-[44px] ${question.status === 'answered' ? 'bg-emerald-500/15 border-emerald-500/40 text-emerald-400' : 'border-brand-border/60 text-purple-200/85 hover:text-emerald-400'}`}>{question.status === 'answered' ? '✓ Answered' : '✓ Answered'}</button>
+                <button onClick={onAnswered} className={`text-xs font-semibold px-3 py-2.5 rounded-lg border transition-colors min-h-[44px] ${question.status === 'answered' ? 'bg-emerald-500/15 border-emerald-500/40 text-emerald-400' : 'border-brand-border/60 text-purple-200/85 hover:text-emerald-400'}`}>{question.status === 'answered' ? '✓ Answered' : 'Mark as answered'}</button>
               </div>
               <div className="flex items-center gap-1.5 flex-wrap">
                 <ModButton onClick={onPin} title={question.is_pinned ? 'Unpin' : 'Pin'} active={!!question.is_pinned}>{question.is_pinned ? 'Unpin' : 'Pin'}</ModButton>
@@ -267,7 +267,7 @@ export function QuestionCard({ question, isEchoed, isMine, canAffordEcho, onEcho
                       : 'border-brand-border/60 text-purple-200/85 hover:text-emerald-400 hover:border-emerald-500/30'
                   }`}
                 >
-                  {question.status === 'answered' ? '✓ Answered' : '✓ Answered'}
+                  {question.status === 'answered' ? '✓ Answered' : 'Mark as answered'}
                 </button>
               </div>
 

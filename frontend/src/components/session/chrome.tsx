@@ -27,7 +27,10 @@ import {
 export const SORT_TABS: { value: SortOption; label: string }[] = [
   { value: 'echoes',   label: '🔥 Top' },
   { value: 'recent',   label: '🕐 Recent' },
-  { value: 'answered', label: '✓ Answered' },
+  // Plain "Answered", not "Answered questions": the long label pushed Starred
+  // off a phone screen. No ✓ either, so it does not read as the
+  // "✓ Answered" button on a card.
+  { value: 'answered', label: 'Answered' },
   { value: 'starred',  label: '★ Starred' },
 ];
 
@@ -372,7 +375,7 @@ export function SortTabs({ sort, onChange, showHidden = false, hiddenCount = 0 }
         <button
           key={tab.value}
           onClick={() => onChange(tab.value)}
-          className={`px-4 py-3 text-sm font-semibold border-b-2 -mb-px whitespace-nowrap transition-all ${
+          className={`px-3 sm:px-4 py-3 text-sm font-semibold border-b-2 -mb-px whitespace-nowrap transition-all ${
             sort === tab.value
               ? 'border-brand-orange text-white'
               : 'border-transparent text-purple-200/85 hover:text-purple-200/90'

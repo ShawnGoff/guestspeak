@@ -4,62 +4,7 @@ import { useState } from 'react';
 import { plural } from '@/lib/plural';
 import Link from 'next/link';
 import { useRouter } from 'next/navigation';
-
-// ─── Mock Data ────────────────────────────────────────────────────────────────
-
-const LIVE_SESSIONS = [
-  {
-    id: 1,
-    title: 'Coach Marcus Ellis — Postgame AMA',
-    org: '97.5 The Pulse · Live Radio',
-    attendees: 312,
-    questions: 24,
-    tags: ['NBA', 'Basketball', 'AMA'],
-    code: 'PLZ-4ME',
-    host: 'pulse_radio',
-    hostColor: '#DC2626',
-    isHost: true,
-  },
-  {
-    id: 2,
-    title: 'Startup Demo Day — Spring Cohort Pitches',
-    org: 'Founders & Funders SF',
-    attendees: 88,
-    questions: 15,
-    tags: ['Startups', 'Funding', 'Pitches'],
-    code: 'FF-9QR',
-    host: 'founders_sf',
-    hostColor: '#059669',
-    isHost: false,
-  },
-];
-
-const UPCOMING_SESSIONS = [
-  {
-    id: 3,
-    title: 'New Album Listening Party — Sable & The Echo',
-    org: 'Westside Records',
-    when: 'Tonight · 8:00 PM',
-    registered: 156,
-    tags: ['Music', 'Artist', 'Live'],
-  },
-  {
-    id: 4,
-    title: 'Intro to Machine Learning — Open Office Hours',
-    org: 'Stanford Online',
-    when: 'Tomorrow · 11:00 AM',
-    registered: 94,
-    tags: ['ML', 'Education', 'Q&A'],
-  },
-  {
-    id: 5,
-    title: 'District 7 Town Hall — Community Listening Session',
-    org: 'Oakland City Council',
-    when: 'Sat · 10:00 AM',
-    registered: 203,
-    tags: ['Civic', 'Policy', 'Community'],
-  },
-];
+import { LIVE_SESSIONS, UPCOMING_SESSIONS, findByCode } from './data';
 
 // ─── Components ───────────────────────────────────────────────────────────────
 
@@ -74,7 +19,9 @@ function TagPill({ label }: { label: string }) {
 function LiveCard({ session }: { session: typeof LIVE_SESSIONS[0] }) {
   return (
     <Link
-      href={`/demo/session?title=${encodeURIComponent(session.title)}`}
+      // "Step in as host" has to open the host view. It linked to the same URL
+      // as every other card, so it said host and opened the audience side.
+      href={`/demo/session?s=${session.key}${session.isHost ? '&host=true' : ''}`}
       className="card group p-5 hover:border-brand-orange/40 transition-all flex flex-col gap-4"
     >
       {/* Top row */}
@@ -106,10 +53,10 @@ function LiveCard({ session }: { session: typeof LIVE_SESSIONS[0] }) {
       <div className="flex items-center justify-between pt-1 border-t border-brand-border/40">
         <div className="flex items-center gap-3 text-xs text-white/65">
           <span className="flex items-center gap-1">
-            <span className="text-white/80 font-bold">{session.attendees}</span> attending
+            <span className="text-white/80 font-bold">{session.attendees}</span> attendees
           </span>
           <span className="flex items-center gap-1">
-            <span className="text-white/80 font-bold">{session.questions}</span> questions
+            <span className="text-white/80 font-bold">{session.seed.length}</span> questions
           </span>
         </div>
         {session.isHost ? (
@@ -169,13 +116,19 @@ function UpcomingCard({ session }: { session: typeof UPCOMING_SESSIONS[0] }) {
 export default function DiscoverPage() {
   const router = useRouter();
   const [code, setCode] = useState('');
+  const [joinError, setJoinError] = useState<string | null>(null);
 
+  // A code that matches nothing says so, as the real join box does. It used to
+  // open a made-up "Live Session" whatever was typed.
   function handleJoin(e: React.FormEvent) {
     e.preventDefault();
     if (!code.trim()) return;
-    const match = [...LIVE_SESSIONS].find(s => s.code === code.trim().toUpperCase());
-    const title = match ? match.title : 'Live Session';
-    router.push(`/demo/session?title=${encodeURIComponent(title)}`);
+    const match = findByCode(code);
+    if (!match) {
+      setJoinError(`No live session with that code. In the demo, try ${LIVE_SESSIONS.map(s => s.code).join(' or ')}.`);
+      return;
+    }
+    router.push(`/demo/session?s=${match.key}`);
   }
 
   return (
@@ -232,11 +185,12 @@ export default function DiscoverPage() {
             </div>
 
             {/* Join by code */}
+            <div className="w-full md:w-auto">
             <form onSubmit={handleJoin} className="flex gap-0 w-full md:w-auto">
               <input
                 type="text"
                 value={code}
-                onChange={e => setCode(e.target.value.toUpperCase())}
+                onChange={e => { setCode(e.target.value.toUpperCase()); setJoinError(null); }}
                 placeholder="Enter session code"
                 maxLength={12}
                 className="flex-1 md:w-44 bg-brand-card border border-brand-border border-r-0 rounded-l-xl px-4 py-3
@@ -250,6 +204,8 @@ export default function DiscoverPage() {
                 Join →
               </button>
             </form>
+            {joinError && <p className="text-red-400 text-xs mt-2 md:max-w-[17rem]">{joinError}</p>}
+            </div>
           </div>
         </div>
 
@@ -263,7 +219,7 @@ export default function DiscoverPage() {
             </span>
           </div>
           <div className="grid md:grid-cols-2 gap-4">
-            {LIVE_SESSIONS.map(s => <LiveCard key={s.id} session={s} />)}
+            {LIVE_SESSIONS.map(s => <LiveCard key={s.key} session={s} />)}
           </div>
         </section>
 
