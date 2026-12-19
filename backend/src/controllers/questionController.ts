@@ -21,6 +21,8 @@ const CreateQuestionSchema = z.object({
   post_anonymously: z.boolean().optional(),
   /** Set to follow up on your own answered question — free, and threaded to it. */
   parent_question_id: z.string().uuid().optional(),
+  /** One per submit attempt; a retry reuses it so it cannot post twice. */
+  client_request_id: z.string().uuid().optional(),
 });
 
 /** How long after a session closes an earned follow-up can still be posted. */
@@ -130,12 +132,35 @@ export async function getQuestions(req: Request, res: Response, next: NextFuncti
 }
 
 export async function createQuestion(req: Request, res: Response, next: NextFunction) {
+  let lock: import('pg').PoolClient | null = null;
   try {
     const {
       session_id, body, post_anonymously: wantsAnon, parent_question_id: parentId,
+      client_request_id: requestId,
     } = CreateQuestionSchema.parse(req.body);
     const userId = req.user?.isGuest === false ? req.user.userId : null;
     const guestToken = req.user?.guestToken ?? null;
+
+    // Idempotency. A retry carrying the same key returns the question the first
+    // attempt created instead of posting and charging again. The advisory lock
+    // serialises two attempts with the same key (a retry fired while the first
+    // is still in flight), so the second one waits, then finds the row.
+    if (requestId) {
+      if (!userId && !guestToken) throw new AppError(401, 'Authentication required');
+      lock = await pool.connect();
+      await lock.query('SELECT pg_advisory_lock(hashtext($1))', [requestId]);
+      const prior = await pool.query(
+        `SELECT id FROM questions
+          WHERE client_request_id = $1 AND session_id = $2
+            AND (author_id = $3 OR author_guest_token = $4)`,
+        [requestId, session_id, userId, guestToken],
+      );
+      if (prior.rows[0]) {
+        const existing = await fetchPublicQuestion(prior.rows[0].id, session_id);
+        res.status(200).json(existing);
+        return;
+      }
+    }
     // Only registered users can post anonymously — guests are already pseudonymous
     const postAnonymously = !!(wantsAnon && userId);
 
@@ -357,11 +382,12 @@ export async function createQuestion(req: Request, res: Response, next: NextFunc
       result = await pool.query(
         `INSERT INTO questions (session_id, author_id, author_guest_token, body, status,
                                 post_anonymously, anon_number, author_display_name,
-                                parent_question_id, thread_root_id)
-         VALUES ($1, $2, $3, $4, $5, $6, $7, $8, $9, $10)
+                                parent_question_id, thread_root_id, client_request_id)
+         VALUES ($1, $2, $3, $4, $5, $6, $7, $8, $9, $10, $11)
          RETURNING id`,
         [session_id, userId, guestToken, cleanBody, initialStatus, isAnon, anonNumber,
-         authorDisplayName, followUp?.parentId ?? null, followUp?.threadRootId ?? null],
+         authorDisplayName, followUp?.parentId ?? null, followUp?.threadRootId ?? null,
+         requestId ?? null],
       );
     } catch (err) {
       // 23505 here is one of the idx_followup_once_* indexes: the follow-up was
@@ -390,6 +416,11 @@ export async function createQuestion(req: Request, res: Response, next: NextFunc
     res.status(201).json(publicQuestion);
   } catch (err) {
     next(err);
+  } finally {
+    if (lock) {
+      await lock.query('SELECT pg_advisory_unlock(hashtext($1))', [req.body?.client_request_id]).catch(() => {});
+      lock.release();
+    }
   }
 }
 

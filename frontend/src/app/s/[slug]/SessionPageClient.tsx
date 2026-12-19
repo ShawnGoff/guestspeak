@@ -663,17 +663,28 @@ export default function SessionPageClient({ params }: SessionPageProps) {
 
   // ── Submit question ───────────────────────────────────────────────────────
 
+  const pendingSubmit = useRef<{ text: string; id: string } | null>(null);
+
   async function submitQuestion() {
     if (!session || !body.trim()) return;
     if (!isMod && (postAnonymously ? anonCredits < 1 : credits < 1)) return;
     if (burstCooldown > 0) return;
     setSubmitting(true); setError(null);
+    // One key per attempt, kept across retries of the same text: if the first
+    // try reached the server but the reply was lost, the retry returns that
+    // question instead of posting a second one.
+    const text = body.trim();
+    if (!pendingSubmit.current || pendingSubmit.current.text !== text) {
+      pendingSubmit.current = { text, id: crypto.randomUUID() };
+    }
     try {
       const q = await api.post<Question>('/questions', {
         session_id: session.id,
-        body: body.trim(),
+        body: text,
+        client_request_id: pendingSubmit.current.id,
         ...(postAnonymously && { post_anonymously: true }),
       });
+      pendingSubmit.current = null;
       setBody(''); setSimilarQuestions([]);
       // Staff post free — the guard above already skips them, but the counter
       // was decremented anyway, which is how a host's balance reached zero and
@@ -703,6 +714,9 @@ export default function SessionPageClient({ params }: SessionPageProps) {
             return prev - 1;
           });
         }, 1000);
+      } else if (!err.status) {
+        // No response at all: the question may or may not have been saved.
+        setError('Connection dropped. Your question may have gone through. Tap Submit again: it will not post twice.');
       } else {
         setError(err.message);
       }
