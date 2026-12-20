@@ -26,6 +26,9 @@ export default function DemoCreatePage() {
       title: title.trim(),
       credits: String(credits),
     });
+    // The toggle used to stop here: the room it launched into had no approval
+    // queue, so switching it on changed nothing you could see.
+    if (requiresApproval) params.set('approval', 'true');
     setTimeout(() => {
       router.push(`/demo/session?${params.toString()}`);
     }, 800);
@@ -104,7 +107,7 @@ export default function DemoCreatePage() {
             <textarea
               value={desc}
               onChange={e => setDesc(e.target.value)}
-              placeholder="What's this session about? Give your audience some context."
+              placeholder="What should the room know before they ask?"
               rows={3}
               maxLength={300}
               className="w-full bg-brand-card border border-brand-border rounded-xl px-4 py-3.5
@@ -138,7 +141,7 @@ export default function DemoCreatePage() {
                   </div>
                   <p className="text-xs text-white/70 text-left leading-relaxed">
                     {v === 'public'
-                      ? 'Listed on Discover. Anyone can find and join.'
+                      ? 'Shows up in Live Now. Anyone can join.'
                       : 'Only people with the link or code can join.'}
                   </p>
                 </button>
@@ -149,10 +152,10 @@ export default function DemoCreatePage() {
           {/* Credits Per Guest */}
           <div>
             <label className="block text-sm font-semibold text-white/80 mb-1">
-              Credits per guest
+              Credits per person
             </label>
             <p className="text-white/65 text-xs mb-4">
-              Each credit lets a guest ask a question or echo one. Quality over volume.
+              Each question or Echo costs 1. Everyone earns +1 every 10 minutes, back up to this number.
             </p>
             <div className="bg-brand-card border border-brand-border rounded-xl p-5">
               <div className="flex items-center justify-between mb-4">
@@ -212,6 +215,7 @@ export default function DemoCreatePage() {
               ))}
             </div>
             {!startNow && (
+              <>
               <div className="mt-3 flex gap-3">
                 <input
                   type="date"
@@ -224,6 +228,8 @@ export default function DemoCreatePage() {
                              text-white text-sm focus:outline-none focus:border-brand-purple transition-colors"
                 />
               </div>
+              <p className="text-white/55 text-xs mt-2">In the demo, launching skips ahead to showtime so you can see the room.</p>
+              </>
             )}
           </div>
 
@@ -256,7 +262,7 @@ export default function DemoCreatePage() {
             <div>
               <p className="text-sm font-semibold text-white">Require approval for questions</p>
               <p className="text-xs text-white/65 mt-0.5">
-                Questions stay hidden until you approve them
+                New questions stay hidden until you approve them — you decide what the room sees
               </p>
             </div>
           </div>
@@ -266,14 +272,21 @@ export default function DemoCreatePage() {
             <div className="rounded-xl border border-brand-purple/30 bg-brand-purple/5 p-4">
               <p className="text-xs font-bold text-white/60 uppercase tracking-widest mb-3">Preview</p>
               <div className="flex items-center gap-2 mb-1">
-                <span className="flex items-center gap-1.5 text-[11px] font-bold text-red-400 bg-red-500/10 border border-red-500/20 px-2 py-0.5 rounded-full">
-                  <span className="w-1.5 h-1.5 rounded-full bg-red-400" />
-                  LIVE
-                </span>
+                {/* A scheduled session is not live, and the preview said it was. */}
+                {startNow ? (
+                  <span className="flex items-center gap-1.5 text-[11px] font-bold text-red-400 bg-red-500/10 border border-red-500/20 px-2 py-0.5 rounded-full">
+                    <span className="w-1.5 h-1.5 rounded-full bg-red-400" />
+                    LIVE
+                  </span>
+                ) : (
+                  <span className="text-[11px] font-bold text-brand-amber bg-brand-amber/10 border border-brand-amber/20 px-2 py-0.5 rounded-full">
+                    SCHEDULED
+                  </span>
+                )}
                 <span className="text-xs text-white/60">{visibility === 'public' ? 'Public' : 'Unlisted'}</span>
               </div>
               <p className="font-bold text-white">{title}</p>
-              <p className="text-xs text-white/70 mt-1">{credits} credit{credits !== 1 ? 's' : ''} per guest · Starts {startNow ? 'immediately' : 'at scheduled time'}</p>
+              <p className="text-xs text-white/70 mt-1">{credits} credit{credits !== 1 ? 's' : ''} per guest · Starts {startNow ? 'immediately' : 'at scheduled time'}{requiresApproval ? ' · Questions need approval' : ''}</p>
             </div>
           )}
 
