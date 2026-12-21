@@ -24,9 +24,17 @@
     "",
     "Replaced nixpacks.toml, which the Railpack builder does not read. Both",
     "services are on Railpack now and Nixpacks is deprecated, so the toml is",
-    "gone; this file is the only place the image's extra packages are set."
+    "gone; this file is the only place the image's extra packages are set.",
+    "",
+    "libatomic1 is here because the Node binary links against it and the",
+    "runtime image does not carry it. With no version pinned, Railpack moved",
+    "the runtime from Node 24 to 26 on its own and every deploy then died at",
+    "startup with `libatomic.so.1: cannot open shared object file` — a broken",
+    "deploy from a commit that changed nothing. backend/.node-version pins the",
+    "version so that cannot happen again; this package means the container",
+    "still starts if the pin is ever raised."
   ],
   "deploy": {
-    "aptPackages": ["postgresql-client-17"]
+    "aptPackages": ["postgresql-client-17", "libatomic1"]
   }
 }
